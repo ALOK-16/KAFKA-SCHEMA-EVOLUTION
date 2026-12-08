@@ -1,0 +1,68 @@
+
+name: course-kraft
+
+services:
+
+  course-kafka:
+    image: confluentinc/cp-kafka:latest
+    container_name: course-kafka
+    hostname: course-kafka
+    ports:
+      - "9094:9094"
+    environment:
+      # KRaft configuration
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      # Listeners
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9094,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://course-kafka:29092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+
+      # Controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@course-kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      # Broker communication
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+
+      # Replication settings for single broker
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+      # Storage
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: REPLACE_WITH_UNIQUE_COURSE_CLUSTER_ID
+
+    volumes:
+      - course-kafka-data:/var/lib/kafka/data
+
+  course-schema-registry:
+    image: confluentinc/cp-schema-registry:latest
+    container_name: course-schema-registry
+    hostname: course-schema-registry
+    depends_on:
+      - course-kafka
+    ports:
+      - "8086:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: course-schema-registry
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: PLAINTEXT://course-kafka:29092
+
+  course-kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: course-kafka-ui
+    depends_on:
+      - course-kafka
+    ports:
+      - "3031:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: course-kraft
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: course-kafka:29092
+      DYNAMIC_CONFIG_ENABLED: "true"
+
+volumes:
+  course-kafka-data:
+
